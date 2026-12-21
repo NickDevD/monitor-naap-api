@@ -127,31 +127,33 @@ function usePresence(role) {
   }, [role]);
 }
 
+// Contadores do menu e do sino. Não dependem da tela aberta: trocar de página não repete as consultas
+// (antes eram 3 ou 4 chamadas em sequência a cada clique no menu). Atualiza a cada minuto e nos eventos das telas.
 function useCounts(profile, path) {
   const { role } = profile;
   const requestsOn = canUse(profile, "solicitacoes");
   const routinesOn = canUse(profile, "rotinas");
-  const [counts, setCounts] = useState({ notices: 0, requests: 0, suggestions: 0, routines: 0 });
+  const [counts, setCounts] = useState({ noticeTimes: [], requests: 0, suggestions: 0, routines: 0 });
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const seen = Number(localStorage.getItem(SEEN_KEY) || 0);
-        const notices = await api("/api/avisos");
-        const unseen = notices.filter((item) => !item.mine && new Date(item.created_at).getTime() > seen).length;
-        let requests = 0;
-        if (role !== "admin" && requestsOn) {
-          const data = await api("/api/solicitacoes");
-          requests = data.received.filter((item) => item.status === "pending").length;
-        }
-        // Sugestões: para a Gestão, as que têm novidade do autor; para o autor, respostas e mudanças de status.
-        const suggestions = (await api(role === "admin" ? "/api/gestao/sugestoes" : "/api/sugestoes").catch(() => []))
-          .filter((item) => item.unread).length;
-        // Rotinas: para a Gestão, propostas de padrão pendentes; para o contador, rotinas atribuídas em aberto.
-        const routines = role === "admin"
-          ? (await api("/api/gestao/rotinas").catch(() => [])).filter((item) => item.proposal === "pendente").length
-          : routinesOn ? (await api("/api/rotinas/resumo").catch(() => ({ assigned_open: 0 }))).assigned_open : 0;
-        if (active) setCounts({ notices: path === "/avisos" ? 0 : unseen, requests, suggestions, routines });
+        // As consultas são independentes: saem juntas em vez de uma esperando a outra.
+        const [notices, requests, suggestions, routines] = await Promise.all([
+          api("/api/avisos"),
+          role !== "admin" && requestsOn
+            ? api("/api/solicitacoes").then((data) => data.received.filter((item) => item.status === "pending").length)
+            : 0,
+          // Sugestões: para a Gestão, as que têm novidade do autor; para o autor, respostas e mudanças de status.
+          api(role === "admin" ? "/api/gestao/sugestoes" : "/api/sugestoes").catch(() => [])
+            .then((items) => items.filter((item) => item.unread).length),
+          // Rotinas: para a Gestão, propostas de padrão pendentes; para o contador, rotinas atribuídas em aberto.
+          role === "admin"
+            ? api("/api/gestao/rotinas").catch(() => []).then((items) => items.filter((item) => item.proposal === "pendente").length)
+            : routinesOn ? api("/api/rotinas/resumo").catch(() => ({ assigned_open: 0 })).then((data) => data.assigned_open) : 0,
+        ]);
+        const noticeTimes = notices.filter((item) => !item.mine).map((item) => new Date(item.created_at).getTime());
+        if (active) setCounts({ noticeTimes, requests, suggestions, routines });
       } catch { /* contadores são opcionais */ }
     };
     load();
@@ -164,8 +166,11 @@ function useCounts(profile, path) {
       window.removeEventListener("naap-sugestoes", load);
       window.removeEventListener("naap-rotinas", load);
     };
-  }, [role, path, requestsOn, routinesOn]);
-  return counts;
+  }, [role, requestsOn, routinesOn]);
+  // Avisos não vistos: recalculado a cada troca de tela (a página de Avisos grava quando foi vista), sem nova consulta.
+  const seen = Number(localStorage.getItem(SEEN_KEY) || 0);
+  const notices = path === "/avisos" ? 0 : counts.noticeTimes.filter((time) => time > seen).length;
+  return { notices, requests: counts.requests, suggestions: counts.suggestions, routines: counts.routines };
 }
 
 export default function Shell({ title, children }) {
