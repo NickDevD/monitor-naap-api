@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Bell, BarChart3, Briefcase, Building2, Calculator, CalendarClock, ChevronDown, ChevronsLeft, ChevronsRight, Cpu, DatabaseBackup, FileSearch, FileSpreadsheet, FileText, Home, Inbox, LayoutGrid,
-  ClipboardCheck, Gauge, History, ScrollText, Landmark, Lightbulb, ListChecks, LogOut, Megaphone, Menu, MoreHorizontal, Network, ShieldCheck, SlidersHorizontal, Users, Workflow, Wrench,
+  ClipboardCheck, Gauge, History, ScrollText, GitCompareArrows, Landmark, Lightbulb, ListChecks, LogOut, Megaphone, Menu, MoreHorizontal, Network, ShieldCheck, SlidersHorizontal, Users, Workflow, Wrench,
 } from "lucide-react";
 import { api, signOut } from "../api.js";
 import { canUse, useProfile } from "../App.jsx";
@@ -20,6 +20,7 @@ const WORK = {
   producao: ["Produção contábil", [
     ["/balancos", "Análise de balanços", FileSpreadsheet, null, "analise-balancos"],
     ["/notas", "Notas explicativas", FileText, null, "notas-explicativas"],
+    ["/reinf", "Conciliação Reinf", GitCompareArrows, null, "conciliacao-reinf"],
     BIDS,
   ]],
   equipe: ["Equipe", [

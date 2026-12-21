@@ -475,3 +475,11 @@ Comunicados do administrador só aceitam tipos de sistema (manutenção, indispo
 SELECT job, last_ok_at, last_error, last_error_at, runs_ok, runs_failed FROM naap_auth.job_run;
 SELECT occurred_at, username, area, outcome, via, client_ip FROM naap_auth.login_event ORDER BY occurred_at DESC LIMIT 30;
 ```
+
+## 13. Conciliação Reinf (migração 0048)
+
+Não muda imagem, compose nem segredos: o deploy normal aplica a migração 0048 e liga a ferramenta para contadores e líderes (Ferramentas > `conciliacao-reinf` desliga para todos; Perfis e permissões ajusta por perfil ou pessoa). Limite de envio: 20 MB por arquivo, até 20 mil linhas e 5 mil XMLs por .zip. O arquivo enviado não é guardado; só o resultado da leitura.
+
+```sql
+SELECT a.display_name, c.client_name, c.period, c.summary->'counts' AS situacao FROM naap_auth.reinf_check c JOIN naap_portfolio.account a USING (tenant_id, account_id) ORDER BY c.updated_at DESC LIMIT 20;
+```

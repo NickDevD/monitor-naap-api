@@ -3,7 +3,7 @@
 // Cada notificação controlada é uma chave própria (tipo "notificacao"), descrita pelo catálogo do servidor.
 import { useMemo, useState } from "react";
 import {
-  BadgeCheck, Bell, CalendarRange, Landmark, FileSearch, FileSpreadsheet, FileText, Inbox, ListChecks, Percent, RotateCcw, Scale,
+  BadgeCheck, Bell, CalendarRange, Landmark, FileSearch, FileSpreadsheet, FileText, Inbox, ListChecks, Percent, RotateCcw, Scale, GitCompareArrows,
   Search, SlidersHorizontal, TrendingUp, Workflow,
 } from "lucide-react";
 import { api } from "../../api.js";
@@ -27,6 +27,7 @@ export const FEATURES = {
   "reajuste-contratual": { group: "Licitações e contratos", name: "Reajuste contratual", icon: TrendingUp, summary: "Índice acumulado e novo valor do contrato." },
   "analise-balancos": { group: "Produção contábil", name: "Análise de balanços", icon: FileSpreadsheet, summary: "Leitura dos demonstrativos, indicadores e conferências." },
   "notas-explicativas": { group: "Produção contábil", name: "Notas explicativas", icon: FileText, summary: "Ficha da entidade, modelos e exportação para o Word." },
+  "conciliacao-reinf": { group: "Produção contábil", name: "Conciliação Reinf", icon: GitCompareArrows, summary: "Eventos R-4010 x relatório de empenhos pagos, antes da transmissão." },
   "indices-constitucionais": { group: "Produção contábil", name: "Índices constitucionais", icon: Percent, summary: "Educação, saúde, Fundeb e pessoal pela LRF." },
   "validador-cnpj": { group: "Produção contábil", name: "Validador de CNPJ", icon: BadgeCheck, summary: "Conferência de dígitos em lote." },
   rotinas: { group: "Equipe e consulta", name: "Rotinas e POPs", icon: ListChecks, summary: "Checklists, procedimentos padrão e base de conhecimento." },

@@ -20,6 +20,7 @@ const Reports = lazyPage(() => import("./pages/Reports.jsx"));
 const Tools = lazyPage(() => import("./pages/Tools.jsx"));
 const Balances = lazyPage(() => import("./pages/Balances.jsx"));
 const Notes = lazyPage(() => import("./pages/Notes.jsx"));
+const Reinf = lazyPage(() => import("./pages/Reinf.jsx"));
 const Suggestions = lazyPage(() => import("./pages/Suggestions.jsx"));
 const Routines = lazyPage(() => import("./pages/Routines.jsx"));
 const People = lazyPage(() => import("./pages/admin/People.jsx"));
@@ -75,6 +76,7 @@ const ROUTES = {
   "/ferramentas": { title: "Ferramentas", element: Tools, roles: EVERYONE, prefix: true },
   "/balancos": { title: "Análise de balanços", element: Balances, roles: MEMBERS, feature: "analise-balancos", prefix: true },
   "/notas": { title: "Notas explicativas", element: Notes, roles: MEMBERS, feature: "notas-explicativas", prefix: true },
+  "/reinf": { title: "Conciliação Reinf", element: Reinf, roles: MEMBERS, feature: "conciliacao-reinf", prefix: true },
   "/gestao/operacao": { title: "Visão da operação", element: AdminOverview, roles: ["admin"] },
   "/gestao/logs": { title: "Logs técnicos", element: SystemLogs, roles: ["admin"] },
   "/gestao/mapa": { title: "Mapa de grupos", element: GroupMap, roles: ["admin"] },

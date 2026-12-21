@@ -21,7 +21,7 @@ IBGE = Annotated[str, StringConstraints(pattern=r"^[0-9]{7}$")]
 CNPJ = Annotated[str, StringConstraints(pattern=r"^[A-Z0-9]{12}[0-9]{2}$")]
 TOOLS = ("consulta-pncp", "prazos-licitacao", "limites-dispensa", "indices-constitucionais",
          "validador-cnpj", "reajuste-contratual", "analise-balancos",
-         "notas-explicativas")
+         "notas-explicativas", "conciliacao-reinf")
 
 
 class Strict(BaseModel):

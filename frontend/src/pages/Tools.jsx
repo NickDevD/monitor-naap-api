@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarRange, FileSearch, FileSpreadsheet, FileText, Percent, Scale, TrendingUp } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarRange, FileSearch, FileSpreadsheet, FileText, Percent, Scale, TrendingUp, GitCompareArrows } from "lucide-react";
 import { api } from "../api.js";
 import { useProfile } from "../App.jsx";
 import { Link, useRouter } from "../router.jsx";
@@ -8,6 +8,7 @@ import { IndicesConstitucionais, LimitesDispensa, PrazosLicitacao, ReajusteContr
 export const TOOL_LIST = [
   { key: "analise-balancos", name: "Análise de balanços com IA", icon: FileSpreadsheet, summary: "Lê ou recebe BO, BF, BP, DVP e DFC, calcula indicadores e confere os quadros entre si.", href: "/balancos", members: true },
   { key: "notas-explicativas", name: "Notas explicativas", icon: FileText, summary: "Ficha da entidade, modelos do setor público, campos vinculados aos valores e exportação para o Word.", href: "/notas", members: true },
+  { key: "conciliacao-reinf", name: "Conciliação Reinf", icon: GitCompareArrows, summary: "Confere os eventos R-4010 com o relatório de empenhos pagos e mostra só o que diverge.", href: "/reinf", members: true },
   { key: "consulta-pncp", name: "Consulta ao PNCP", icon: FileSearch, summary: "Licitações publicadas por período, modalidade, UF ou CNPJ.", href: "/licitacoes" },
   { key: "prazos-licitacao", name: "Prazos de propostas", icon: CalendarRange, summary: "Data mínima de abertura pela Lei 14.133, art. 55, em dias úteis.", component: PrazosLicitacao },
   { key: "limites-dispensa", name: "Limites de dispensa", icon: Scale, summary: "Saldo do exercício frente aos limites do art. 75 atualizados.", component: LimitesDispensa },

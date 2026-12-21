@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from . import accounts, auth
 from .general_admin import session_digest, validate_write_origin
 
-FUNCTIONS = ("consulta-pncp", "analise-balancos", "notas-explicativas", "rotinas",
+FUNCTIONS = ("consulta-pncp", "analise-balancos", "notas-explicativas", "conciliacao-reinf", "rotinas",
              "solicitacoes", "prazos-licitacao", "limites-dispensa", "reajuste-contratual",
              "indices-constitucionais", "validador-cnpj", "organograma", "situacao-fiscal")
 # Notificações controladas (catálogo naap_auth.notification_type, migração 0034), na ordem do catálogo.

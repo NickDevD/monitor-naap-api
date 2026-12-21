@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import (access, accounts, admin_console, ai_usage, auth, backup, balance, bid_review, client_panel, demo_admin, director, fiscal,
-               general_admin, note_templates, notes, notification_preferences, notifier, org_chart, permissions, pncp, portfolio_notes, routines, storage, suggestions, validation,
+               general_admin, note_templates, notes, notification_preferences, notifier, org_chart, permissions, pncp, portfolio_notes, reinf, routines, storage, suggestions, validation,
                workspace)
 
 
@@ -33,13 +33,13 @@ class Assets(StaticFiles):
 
 FRONTEND = Path(os.environ.get("NAAP_FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
 SPA_ROUTES = {
-    "/", "/carteira", "/licitacoes", "/avisos", "/solicitacoes", "/equipe", "/relatorios", "/ferramentas", "/perfil", "/balancos", "/sugestoes", "/rotinas", "/notas",
+    "/", "/carteira", "/licitacoes", "/avisos", "/solicitacoes", "/equipe", "/relatorios", "/ferramentas", "/perfil", "/balancos", "/sugestoes", "/rotinas", "/notas", "/reinf",
     "/gestao", "/gestao/mapa", "/gestao/pessoas", "/gestao/estrutura", "/gestao/atividade", "/gestao/administradores", "/gestao/backup",
     "/gestao/sugestoes", "/gestao/rotinas", "/gestao/ia", "/gestao/permissoes", "/organograma", "/diretoria/prazos",
     "/situacao-fiscal", "/gestao/logs", "/gestao/operacao",
 }
 # Rotas com parâmetros no caminho (ex.: ficha de pontos de atenção /licitacoes/ficha/CNPJ/ANO/SEQUENCIAL).
-SPA_PREFIXES = ("/ferramentas/", "/licitacoes/ficha/", "/balancos/", "/notas/", "/carteira/")
+SPA_PREFIXES = ("/ferramentas/", "/licitacoes/ficha/", "/balancos/", "/notas/", "/carteira/", "/reinf/")
 LEGACY_ROUTES = {"/minhas-carteiras": "/carteira", "/perfil/licitacoes": "/licitacoes", "/perfil/equipe": "/equipe"}
 
 
@@ -64,6 +64,7 @@ UPLOAD_LIMITS = [
     (re.compile(r"/api/balancos/[^/]+/arquivos"), 20 * MB),
     (re.compile(r"/api/notas/([^/]+/bf|ler)"), 20 * MB),
     (re.compile(r"/api/notas-modelos"), 5 * MB),
+    (re.compile(r"/api/reinf/[^/]+/(contabil|reinf)"), 20 * MB),
     (re.compile(r"/api/sugestoes/[^/]+/arquivos"), 5 * MB),
 ]
 DEFAULT_BODY_LIMIT = 2 * MB
@@ -129,6 +130,7 @@ app.include_router(validation.router)
 app.include_router(balance.router)
 app.include_router(notes.router)
 app.include_router(note_templates.router)
+app.include_router(reinf.router)
 app.include_router(bid_review.router)
 app.include_router(suggestions.router)
 app.include_router(routines.router)
