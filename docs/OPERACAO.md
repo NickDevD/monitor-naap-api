@@ -51,6 +51,8 @@ echo 'NAAP_TUNNEL_ORIGIN=https://monitor.dcnaap.com.br' >> ~/naap-monitor-homolo
 
 Pelo endereço do túnel entram contadores e líderes, com cookie `Secure`. O administrador geral e a Gestão só funcionam por ali com o Cloudflare Access ativo e configurado na aplicação (§2.2), que também passa a exigir o código do Access de todos. Sem isso, pelo Cloudflare o login do administrador geral é recusado, `/api/gestao` responde 404 e a Gestão fica só pelo túnel SSH (`http://127.0.0.1:8011`). Os e-mails de notificação passam a ter link para esse endereço.
 
+Limites da aplicação (2026-12-18): pelo túnel, cada IP (o `Cf-Connecting-IP` do Cloudflare) pode errar a senha 20 vezes em 10 minutos; depois disso o login daquele IP responde 429 até a janela passar, mesmo com a senha certa (`NAAP_LOGIN_IP_FAILURES` muda o número). Também tem no máximo 2 logins em andamento por IP, para uma enxurrada não travar quem entra de outro lugar. Conexões de endereço interno (túnel SSH, Nginx da produção) ficam só com o limite por usuário, de 5 erros por minuto, para um atacante não trancar o login de todos. O corpo das requisições vai até 2 MB. As rotas de envio de arquivo têm limite maior: backup até 50 MB, arquivos de balanço e relatório BF até 20 MB, modelo de nota e anexo de sugestão até 5 MB. Acima disso a resposta é 413.
+
 Não use `NAAP_PUBLIC_ORIGIN` na homologação. Ele é o modo de produção: desliga a Gestão de vez, exige HTTPS em todas as origens (o acesso pelo túnel SSH deixa de logar) e o deploy (`update-admin.sh`) recusa o arquivo.
 
 Desde 2026-12-15 o Cloudflare Access está ativo em `monitor.dcnaap.com.br` (aplicação Self-hosted, política Allow "E-mails Certificados", login por One-time PIN): ninguém chega à tela de login sem antes confirmar um e-mail autorizado. Se o Access for removido no painel, o endereço volta a ficar aberto, protegido só pelo login, a menos que as variáveis do §2.2 estejam no `homolog.env` (aí a aplicação recusa tudo com 403).
@@ -136,7 +138,7 @@ Tela do administrador geral em `/gestao/backup` (migração 0018, `backend/mvp/b
 
 - **O que entra.** Todas as tabelas de `naap_portfolio` e `naap_auth`: grupos, pessoas e senhas (hash), carteiras, municípios, entidades, atribuições, anotações, avisos, solicitações, alertas, preferências, canais, ferramentas, registros do monitor PNCP e auditoria. Ficam de fora sessões, a fila de entrega de notificações, o cache `naap_mvp` e os arquivos de credenciais dos canais (`notifications/*.json`, que vivem no `NAAP_SECRET_DIR`).
 - **Automática.** Uma por dia, depois do horário escolhido na tela (padrão 02:00, horário de Brasília), guardando as últimas 14. O agendador roda dentro da API a cada 10 minutos (`NAAP_BACKUP_SCHEDULER=0` desliga). Manuais e arquivos enviados ficam até alguém excluir. Cópias "Antes de restaurar" guardam as 5 últimas.
-- **Onde ficam.** Na tabela `naap_auth.backup`, no próprio banco. Isso cobre erro humano e dados estragados, mas não a perda do servidor: baixe o `.json.gz` com frequência e guarde fora (drive da empresa, criptografado). O arquivo tem dados pessoais e hashes de senha.
+- **Onde ficam.** Na tabela `naap_auth.backup`, no próprio banco. Isso cobre erro humano e dados estragados, mas não a perda do servidor. Para isso, o PC copia cada cópia sozinho para o OneDrive (§5.3). O arquivo tem dados pessoais e hashes de senha.
 - **Restaurar.** Botão Restaurar, digitar `RESTAURAR`. Tudo roda numa transação: o sistema guarda uma cópia do estado atual, apaga e recarrega as tabelas na ordem das chaves, sem disparar gatilhos de alerta. Se algum dado violar uma restrição, nada muda. Todas as sessões caem, menos a do administrador que restaurou (se a conta dele existir na cópia).
 - **Migrar de servidor.** No servidor antigo, Fazer cópia agora e Baixar. No novo, suba a mesma versão do código (as migrações criam o banco vazio), crie o primeiro administrador com `bootstrap-admin`, entre em Cópias de segurança, Enviar arquivo e confirme a restauração; depois entre com a conta de administrador do servidor antigo. A cópia só restaura em banco com a mesma versão de migração (mostrada na tela); se a versão for diferente, atualize o destino antes. Copie também a pasta `notifications/` do `NAAP_SECRET_DIR`.
 
@@ -151,6 +153,34 @@ sha256sum naap.dump > SHA256SUMS
 - Guarde o dump em disco criptografado e fora do Git, porque ele contém credenciais e sessões.
 - Para restaurar, primeiro rode `portfolio-migrations` em um banco de bootstrap, para criar os papéis. Depois rode `createdb --template=template0` e `pg_restore --exit-on-error --single-transaction` em um banco vazio. Compare as versões em `naap_portfolio.schema_migration` e as contagens de grupos, contas e atribuições. Apague `naap_auth.session` e `naap_auth.general_session` no banco restaurado e aponte `POSTGRES_DB` para ele.
 - Voltar para uma imagem anterior não desfaz migrações. Se precisar reverter dados, use um backup restaurado e conferido.
+
+### 5.3 Cópia fora do servidor: OneDrive pelo PC
+
+Uma tarefa agendada do Windows roda `infrastructure/homolog/backup-drive.ps1` às 09:00 e às 15:00 (se o PC estiver desligado, roda assim que ligar). O script entra no servidor por SSH, pega cada cópia nova de `naap_auth.backup` (automáticas, manuais e "Antes de restaurar"; as enviadas por arquivo ficam de fora) e grava o mesmo `.json.gz` do botão Baixar na pasta `NAAP-Monitor-Backups` do OneDrive da empresa (por exemplo `C:\Users\<você>\OneDrive - NAAP\NAAP-Monitor-Backups`). O OneDrive envia a pasta para a nuvem da Microsoft 365. Na pasta ficam 90 dias de cópias, nunca menos que as 14 mais recentes.
+
+Limites: só copia com o PC ligado e você logado. Como o servidor guarda 14 cópias automáticas, o PC pode ficar até duas semanas desligado sem perder nenhuma. Os arquivos vão sem criptografia extra e têm dados pessoais e hashes de senha: deixe a pasta sem compartilhamento.
+
+**Instalação (uma vez, no PC).**
+
+1. Confira que o **OneDrive** do Windows está conectado com a conta Microsoft 365 da NAAP (ícone de nuvem na barra de tarefas).
+2. **Entrar no servidor sem senha.** Teste no PowerShell: `ssh -o BatchMode=yes tinaap@192.168.15.5 true`. Se não der erro, pule este passo. Se der erro, crie uma chave e envie ao servidor (a senha do servidor é pedida só desta vez):
+
+   ```powershell
+   ssh-keygen -t ed25519        # Enter em todas as perguntas, sem frase-senha
+   type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh tinaap@192.168.15.5 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+   ```
+
+3. Na raiz do projeto:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\infrastructure\homolog\backup-drive.ps1 -Instalar
+   ```
+
+   Cria a tarefa "NAAP Monitor - backup no OneDrive" e já copia o que existe (devem aparecer linhas `Copiado: naap-monitor-backup-...`). O script acha o OneDrive da empresa sozinho; para outra pasta, acrescente `-Pasta "C:\caminho\NAAP-Monitor-Backups"`. A tarefa usa o script da pasta do projeto: se mover a pasta, rode o `-Instalar` de novo.
+
+**Acompanhar.** O registro fica em `%LOCALAPPDATA%\NAAP\backup-drive.log` (uma linha por arquivo e um resumo `Fim: copiados=... falhas=...`). Para copiar agora: `Start-ScheduledTask 'NAAP Monitor - backup no OneDrive'`. Uma cópia que falha é tentada de novo na próxima execução. Arquivos apagados pela retenção ainda ficam um tempo na lixeira do OneDrive.
+
+**Restaurar.** Pegue o arquivo na pasta do OneDrive e envie em Gestão > Backup e restauração > Enviar arquivo (§5.1). O `vNN` do nome é a versão de migração: o sistema de destino precisa estar na mesma.
 
 ## 6. Coleta do PNCP sob demanda
 

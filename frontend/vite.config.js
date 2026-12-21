@@ -11,6 +11,13 @@ export default defineConfig(({ command }) => ({
     assetsDir: "assets",
     assetsInlineLimit: 0,
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // Cada tela já sai em arquivo próprio (React.lazy em App.jsx). O React fica num arquivo separado,
+        // que quase nunca muda: o navegador reaproveita o cache dele entre atualizações do sistema.
+        codeSplitting: { groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] },
+      },
+    },
   },
   server: {
     port: 5173,

@@ -175,17 +175,33 @@ def unauthenticated(report, target):
         report.add("C02", "Sessão", "Cookie forjado ou com SQL não abre sessão", all(s == 401 for s in bad), "critica", str(bad))
 
 
-def brute_force(report, target, real_user):
+TUNNEL = "monitor.audit.invalid"
+
+
+def from_address(target, address):
+    """Cliente que chega pelo túnel com o IP informado pelo Cloudflare (só na cópia local, sem Access)."""
+    client = target.client(TUNNEL)
+    client.headers.update({"Origin": f"https://{TUNNEL}", "Cf-Connecting-IP": address})
+    return client
+
+
+def brute_force(report, target, real_user, local):
     with target.client() as c:
         user = "audit-nao-existe-" + secrets.token_hex(3)
         codes = [c.post("/api/sessao", json={"username": user, "password": f"x{i}"}).status_code for i in range(7)]
         report.add("D01", "Força bruta", "Bloqueio após 5 senhas erradas no mesmo usuário", codes[5:] == [429, 429], "alta", str(codes))
-        sprayed = [c.post("/api/sessao", json={"username": f"audit-spray-{secrets.token_hex(3)}", "password": "Senha@123"}).status_code
-                   for _ in range(25)]
-        report.add("D02", "Força bruta", "Limite por origem/IP contra password spraying (muitos usuários, 1 senha cada)",
-                   429 in sprayed, "media", f"{sprayed.count(401)} de 25 tentativas aceitas sem bloqueio",
-                   "O limite atual é só por usuário (auth.failed_attempts). Somar um limite por IP (Cf-Connecting-IP "
-                   "via túnel / IP do cliente) e uma janela global, e registrar falhas no log de atividade.")
+        if not local:
+            # Na homologação o IP de quem entra pelo SSH é o do próprio administrador: o teste o bloquearia por 10 min.
+            report.skip("D02", "Força bruta", "Limite por IP contra password spraying", "só na cópia local (bloquearia o IP do SSH)")
+            report.skip("D04", "Disponibilidade", "Enxurrada de logins", "só na cópia local (bloquearia o IP do SSH)")
+        else:
+            with from_address(target, "203.0.113.7") as attacker:
+                sprayed = [attacker.post("/api/sessao", json={"username": f"audit-spray-{secrets.token_hex(3)}",
+                                                              "password": "Senha@123"}).status_code for _ in range(25)]
+            report.add("D02", "Força bruta", "Limite por origem/IP contra password spraying (muitos usuários, 1 senha cada)",
+                       429 in sprayed, "media", f"{sprayed.count(401)} de 25 tentativas aceitas antes do bloqueio",
+                       "O limite atual é só por usuário (auth.failed_attempts). Somar um limite por IP (Cf-Connecting-IP "
+                       "via túnel / IP do cliente) e uma janela global, e registrar falhas no log de atividade.")
         if real_user:
             def timed(username):
                 samples = []
@@ -197,14 +213,16 @@ def brute_force(report, target, real_user):
             known, unknown = timed(real_user), timed("audit-ghost-" + secrets.token_hex(3))
             report.add("D03", "Força bruta", "Tempo de resposta não revela se o usuário existe",
                        abs(known - unknown) < max(0.08, 0.35 * unknown), "media", f"existente {known:.3f}s, inexistente {unknown:.3f}s")
+            if not local:
+                return
             from concurrent.futures import ThreadPoolExecutor
-            def flood(_):
-                with target.client() as attacker:
+            def flood(i):
+                with from_address(target, f"198.51.100.{i % 3 + 1}") as attacker:
                     return attacker.post("/api/sessao", json={"username": "audit-flood-" + secrets.token_hex(3), "password": "x"}).status_code
-            with ThreadPoolExecutor(12) as pool:
+            with ThreadPoolExecutor(12) as pool, from_address(target, "192.0.2.50") as user_client:
                 attack = [pool.submit(flood, i) for i in range(24)]
                 time.sleep(0.05)
-                legit = c.post("/api/sessao", json={"username": real_user, "password": "senha-errada-legitima"}).status_code
+                legit = user_client.post("/api/sessao", json={"username": real_user, "password": "senha-errada-legitima"}).status_code
                 codes = [f.result() for f in attack]
             report.add("D04", "Disponibilidade", "Enxurrada de logins não bloqueia o login de quem tem conta",
                        legit != 429, "media", f"usuário legítimo recebeu HTTP {legit}; atacante: {codes.count(429)} de 24 com 429",
@@ -408,6 +426,12 @@ def injection(report, target, member, admin, read_only):
     report.add("H05", "DoS", "Corpo gigante (8 MB) no login é recusado sem travar", huge.status_code == 413, "baixa",
                f"HTTP {huge.status_code}", "Limitar o tamanho do corpo (ex.: 1 MB) num middleware ou no proxy/cloudflared, "
                "deixando só /api/gestao/backups/enviar com limite maior.", warn=huge.status_code == 422)
+    def chunks():
+        for _ in range(48):
+            yield b"a" * 65536
+    streamed = client.post("/api/avisos", content=chunks(), headers={**writes(client, target), "Content-Type": "application/json"})
+    report.add("H06", "DoS", "Envio em partes (sem Content-Length) de 3 MB numa rota JSON é recusado", streamed.status_code in (400, 413),
+               "baixa", f"HTTP {streamed.status_code}")
 
 
 # ---------------------------------------------------------------- 6. backup malicioso
@@ -610,7 +634,7 @@ def main():
     ai_risks(report)
     if not args.rapido:
         dependencies(report)
-        brute_force(report, target, (creds.get("member") or (None,))[0])
+        brute_force(report, target, (creds.get("member") or (None,))[0], local)
     session_checks(report, target, creds.get("member"))
     sessions = {role: login(target, creds.get(role)) for role in ("member", "lead", "admin", "other")}
     csrf(report, target, sessions["member"])

@@ -4,7 +4,7 @@ import { Bell, CalendarClock, CheckCheck, FileSignature, Gavel, Inbox, Lightbulb
 import { api } from "../api.js";
 import { useRouter } from "../router.jsx";
 import { timeAgo } from "./ui.jsx";
-import { reviewPath } from "../pages/BidReview.jsx";
+import { reviewPath } from "../pages/bidReviewPath.js";
 
 const ICONS = { publications: Gavel, changes: RefreshCw, deadlines: CalendarClock, contracts: FileSignature, notices: Megaphone, requests: Inbox, suggestions: Lightbulb, routines: ListChecks };
 

@@ -349,6 +349,10 @@ button.list-item:hover, a.list-item:hover { background: var(--wine-50); }
 .empty h3 { font-size: 17px; font-weight: 750; }
 .empty p { color: var(--text-2); max-width: 46ch; font-size: 14px; }
 .skeleton { border-radius: var(--r-sm); background: linear-gradient(90deg, var(--sunken) 25%, #f8f4f6 50%, var(--sunken) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+/* Tela sendo baixada sob demanda (lazyPage.jsx): o esqueleto só aparece se a espera passar de um instante. */
+.page-fallback { animation: fade .2s ease .15s both; }
+.page-fallback-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s4); }
+@media (prefers-reduced-motion: reduce) { .page-fallback { animation: none; } }
 .callout { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s4); border-radius: var(--r-md); border: 1px solid; font-size: 14px; }
 .callout svg { flex: none; margin-top: 2px; }
 .callout.info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-border); }

@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
@@ -55,8 +56,71 @@ async def lifespan(_app: FastAPI):
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
+MB = 1024 * 1024
+# Tamanho máximo do corpo por rota (POST de arquivo); o resto da API recebe só JSON pequeno. Cada rota de envio
+# ainda confere o próprio limite (com mensagem amigável): a folga de 64 KB deixa a mensagem dela aparecer primeiro.
+UPLOAD_LIMITS = [
+    (re.compile(r"/api/gestao/backups/enviar"), 50 * MB),
+    (re.compile(r"/api/balancos/[^/]+/arquivos"), 20 * MB),
+    (re.compile(r"/api/notas/([^/]+/bf|ler)"), 20 * MB),
+    (re.compile(r"/api/notas-modelos"), 5 * MB),
+    (re.compile(r"/api/sugestoes/[^/]+/arquivos"), 5 * MB),
+]
+DEFAULT_BODY_LIMIT = 2 * MB
+BODY_SLACK = 64 * 1024
+
+
+class BodyTooLarge(Exception):
+    pass
+
+
+class BodyLimit:
+    """Recusa (413) corpo acima do limite da rota, pelo Content-Length ou contando o que chega (envio em partes)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = DEFAULT_BODY_LIMIT
+        if scope["method"] == "POST":
+            limit = next((size for pattern, size in UPLOAD_LIMITS if pattern.fullmatch(scope["path"])), limit)
+        limit += BODY_SLACK
+        declared = dict(scope["headers"]).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            return await self.reject(send)
+        received, started = 0, False
+
+        async def counted():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise BodyTooLarge
+            return message
+
+        async def tracked(message):
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counted, tracked)
+        except BodyTooLarge:
+            if not started:
+                await self.reject(send)
+
+    @staticmethod
+    async def reject(send):
+        await JSONResponse({"detail": "A requisição passa do tamanho permitido."}, status_code=413)(
+            {"type": "http"}, None, send)
+
+
 app = FastAPI(title="NAAP Monitor", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=auth.allowed_hosts())
+app.add_middleware(BodyLimit)
 app.include_router(auth.router)
 app.include_router(notification_preferences.router)
 app.include_router(portfolio_notes.router)

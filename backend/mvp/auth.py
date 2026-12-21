@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import os
 import re
@@ -21,6 +22,18 @@ TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 failed_attempts: dict[str, tuple[float, int]] = {}
 login_lock = Lock()
+# Limite por endereço (contra password spraying: muitos usuários, uma senha cada). Conta só senhas erradas, numa
+# janela deslizante; com o endereço bloqueado nem a senha certa entra até a janela passar. Pelo túnel o endereço
+# vem do Cloudflare (Cf-Connecting-IP). Conexão de endereço interno (SSH, porta do Docker, proxy local) é de todo
+# mundo ao mesmo tempo: nela vale só o limite por usuário, para um atacante não trancar a entrada de todos.
+IP_FAILURES = int(os.environ.get("NAAP_LOGIN_IP_FAILURES", "20"))
+IP_WINDOW = 10 * 60
+ip_failures: dict[str, list[float]] = {}
+ip_lock = Lock()
+# Na fila do hash de senha cada endereço ocupa no máximo 2 vagas: uma enxurrada vinda de poucos endereços não
+# empurra para fora quem está entrando de outro lugar.
+IP_IN_FLIGHT = 2
+in_flight: dict[str, int] = {}
 
 
 def normalize_origin(value: str, name: str = "NAAP_PUBLIC_ORIGIN") -> str:
@@ -177,10 +190,63 @@ def record_login(request: Request, username: str, outcome: str):
         log.warning("Não foi possível registrar a tentativa de entrada.")
 
 
+def client_address(request: Request) -> str | None:
+    if via_tunnel(request):
+        return request.headers.get("cf-connecting-ip") or "tunel"
+    try:
+        address = ipaddress.ip_address(request.client.host if request.client else "")
+    except ValueError:
+        return None
+    return None if address.is_private or address.is_loopback else str(address)
+
+
+def address_blocked(address: str) -> bool:
+    cutoff = monotonic() - IP_WINDOW
+    with ip_lock:
+        recent = [moment for moment in ip_failures.get(address, ()) if moment > cutoff]
+        if recent:
+            ip_failures[address] = recent
+        else:
+            ip_failures.pop(address, None)
+        return len(recent) >= IP_FAILURES
+
+
+def note_address_failure(address: str):
+    now = monotonic()
+    with ip_lock:
+        if len(ip_failures) > 10_000:
+            for key in [key for key, moments in ip_failures.items() if moments[-1] <= now - IP_WINDOW]:
+                del ip_failures[key]
+        moments = ip_failures.setdefault(address, [])
+        moments.append(now)
+        del moments[:-IP_FAILURES]
+
+
 @router.post("/api/sessao", status_code=204)
 def sign_in(credentials: Credentials, request: Request, response: Response):
     require_origin(request)
-    if not login_lock.acquire(blocking=False):
+    address = client_address(request)
+    if address is None:
+        return _queued_sign_in(credentials, request, response, address)
+    if address_blocked(address):
+        raise HTTPException(429, "Muitas tentativas a partir deste endereço. Aguarde alguns minutos.")
+    with ip_lock:
+        if in_flight.get(address, 0) >= IP_IN_FLIGHT:
+            raise HTTPException(429, "Aguarde antes de tentar novamente.")
+        in_flight[address] = in_flight.get(address, 0) + 1
+    try:
+        _queued_sign_in(credentials, request, response, address)
+    finally:
+        with ip_lock:
+            if in_flight[address] <= 1:
+                del in_flight[address]
+            else:
+                in_flight[address] -= 1
+
+
+def _queued_sign_in(credentials: Credentials, request: Request, response: Response, address: str | None):
+    # Espera curta pela vez (o hash de senha é pesado): numa enxurrada quem tem conta ainda entra.
+    if not login_lock.acquire(timeout=3):
         raise HTTPException(429, "Aguarde antes de tentar novamente.")
     outcome = None
     try:
@@ -188,6 +254,8 @@ def sign_in(credentials: Credentials, request: Request, response: Response):
         outcome = "sucesso"
     except HTTPException as exc:
         outcome = {401: "senha_incorreta", 403: "bloqueado", 429: "bloqueado"}.get(exc.status_code)
+        if exc.status_code == 401 and address:
+            note_address_failure(address)
         raise
     finally:
         login_lock.release()

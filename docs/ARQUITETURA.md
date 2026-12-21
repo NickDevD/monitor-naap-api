@@ -13,7 +13,7 @@ flowchart LR
   CLI["accounts-admin (CLI)"] --> PG
 ```
 
-Um só contêiner (`mvp`) serve a API e a interface. O Dockerfile compila a SPA com Node e copia `dist/` para a imagem Python. O FastAPI entrega os arquivos em `/static/` e devolve `index.html` para as rotas da SPA. A CSP é `default-src 'self'`, então fontes, ícones e scripts são todos locais, sem CDN. O Redis existe no compose base, mas nenhuma funcionalidade usa ainda.
+Um só contêiner (`mvp`) serve a API e a interface. O Dockerfile compila a SPA com Node e copia `dist/` para a imagem Python. O FastAPI entrega os arquivos em `/static/` e devolve `index.html` para as rotas da SPA. A CSP é `default-src 'self'`, então fontes, ícones e scripts são todos locais, sem CDN. O Redis existe no compose base, mas nenhuma funcionalidade usa ainda. As telas são carregadas sob demanda (`React.lazy` em `App.jsx`, utilitário `lazyPage.jsx`): cada página vira um arquivo próprio no build, a abertura baixa só o essencial (React, menu, login e a tela atual) e, depois que ela aparece, as demais telas liberadas para a pessoa são baixadas em segundo plano quando o navegador fica ocioso. O React sai num arquivo separado (`vite.config.js`), reaproveitado do cache entre atualizações. Se uma aba aberta antes de um deploy pedir um arquivo que já não existe, a página recarrega uma vez sozinha.
 
 ## Papéis
 
@@ -93,7 +93,7 @@ Todos os papéis criam avisos. O aviso de um membro vale para o grupo dele. O co
 | `backend/mvp/pncp.py`, `storage.py`, `collector.py` | Cliente PNCP validado, snapshots em cache e coleta por CNPJ |
 | `backend/mvp/provision.py`, `demo.py` | CLI administrativa e contas de demonstração do `dev.ps1` |
 | `frontend/design.json` | Design system: paleta 60-30-10 com contraste AA, tipografia, grid de 4/8 px e componentes |
-| `frontend/src/` | `api.js` (sessão e erros), `router.jsx`, `App.jsx` (rotas por papel), `components/` (UI e Shell), `pages/`, `tools/` (calculadoras) e `styles/` |
+| `frontend/src/` | `api.js` (sessão e erros), `router.jsx`, `App.jsx` (rotas por papel, telas sob demanda via `lazyPage.jsx`), `components/` (UI e Shell), `pages/`, `tools/` (calculadoras) e `styles/` |
 | `infrastructure/compose*.yaml` | Base (Postgres e Redis), MVP e ajustes de produção |
 | `infrastructure/database/` | Migração 0001 (carteiras), fixtures e verificação SQL |
 | `infrastructure/auth/` | Migrações 0002 a 0047 (`migrate.sql` aplica as versões em ordem), suíte HTTP (`verify.ps1` e `verify_http.py`) e gerador de stack para o Portainer |

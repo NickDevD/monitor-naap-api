@@ -1,39 +1,44 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, checkSession, onSessionLost } from "./api.js";
 import { useRouter } from "./router.jsx";
 import Shell from "./components/Shell.jsx";
 import Login from "./pages/Login.jsx";
-import Home, { AdminOverview } from "./pages/Home.jsx";
-import Portfolio from "./pages/Portfolio.jsx";
-import Bids from "./pages/Bids.jsx";
-import BidReview from "./pages/BidReview.jsx";
-import Notices from "./pages/Notices.jsx";
-import Requests from "./pages/Requests.jsx";
-import Team from "./pages/Team.jsx";
-import Reports from "./pages/Reports.jsx";
-import Tools from "./pages/Tools.jsx";
-import Balances from "./pages/Balances.jsx";
-import Notes from "./pages/Notes.jsx";
-import Suggestions from "./pages/Suggestions.jsx";
-import Routines from "./pages/Routines.jsx";
-import People from "./pages/admin/People.jsx";
-import Structure from "./pages/admin/Structure.jsx";
-import GroupMap from "./pages/admin/GroupMap.jsx";
-import Activity from "./pages/admin/Activity.jsx";
-import Administrators from "./pages/admin/Administrators.jsx";
-import AiUsage from "./pages/admin/AiUsage.jsx";
-import Backups from "./pages/admin/Backups.jsx";
-import SuggestionBoard from "./pages/admin/SuggestionBoard.jsx";
-import RoutineStandards from "./pages/admin/RoutineStandards.jsx";
-import Permissions from "./pages/admin/Permissions.jsx";
-import SystemLogs from "./pages/admin/SystemLogs.jsx";
-import BidAgenda from "./pages/BidAgenda.jsx";
-import ClientPanel from "./pages/ClientPanel.jsx";
-import OrgChart from "./pages/OrgChart.jsx";
-import FiscalStatus from "./pages/FiscalStatus.jsx";
-import Profile from "./pages/Profile.jsx";
-import FirstAccess from "./pages/FirstAccess.jsx";
+import { BootScreen, PageFallback, lazyPage, prefetchPages } from "./lazyPage.jsx";
 import { Empty, Button } from "./components/ui.jsx";
+
+// Cada tela vira um arquivo à parte no build e só é baixada quando a pessoa abre a rota.
+// Assim a abertura do sistema carrega apenas o essencial (menu, login e a tela atual).
+const Home = lazyPage(() => import("./pages/Home.jsx"));
+const AdminOverview = lazyPage(() => import("./pages/Home.jsx"), "AdminOverview");
+const Portfolio = lazyPage(() => import("./pages/Portfolio.jsx"));
+const Bids = lazyPage(() => import("./pages/Bids.jsx"));
+const BidReview = lazyPage(() => import("./pages/BidReview.jsx"));
+const Notices = lazyPage(() => import("./pages/Notices.jsx"));
+const Requests = lazyPage(() => import("./pages/Requests.jsx"));
+const Team = lazyPage(() => import("./pages/Team.jsx"));
+const Reports = lazyPage(() => import("./pages/Reports.jsx"));
+const Tools = lazyPage(() => import("./pages/Tools.jsx"));
+const Balances = lazyPage(() => import("./pages/Balances.jsx"));
+const Notes = lazyPage(() => import("./pages/Notes.jsx"));
+const Suggestions = lazyPage(() => import("./pages/Suggestions.jsx"));
+const Routines = lazyPage(() => import("./pages/Routines.jsx"));
+const People = lazyPage(() => import("./pages/admin/People.jsx"));
+const Structure = lazyPage(() => import("./pages/admin/Structure.jsx"));
+const GroupMap = lazyPage(() => import("./pages/admin/GroupMap.jsx"));
+const Activity = lazyPage(() => import("./pages/admin/Activity.jsx"));
+const Administrators = lazyPage(() => import("./pages/admin/Administrators.jsx"));
+const AiUsage = lazyPage(() => import("./pages/admin/AiUsage.jsx"));
+const Backups = lazyPage(() => import("./pages/admin/Backups.jsx"));
+const SuggestionBoard = lazyPage(() => import("./pages/admin/SuggestionBoard.jsx"));
+const RoutineStandards = lazyPage(() => import("./pages/admin/RoutineStandards.jsx"));
+const Permissions = lazyPage(() => import("./pages/admin/Permissions.jsx"));
+const SystemLogs = lazyPage(() => import("./pages/admin/SystemLogs.jsx"));
+const BidAgenda = lazyPage(() => import("./pages/BidAgenda.jsx"));
+const ClientPanel = lazyPage(() => import("./pages/ClientPanel.jsx"));
+const OrgChart = lazyPage(() => import("./pages/OrgChart.jsx"));
+const FiscalStatus = lazyPage(() => import("./pages/FiscalStatus.jsx"));
+const Profile = lazyPage(() => import("./pages/Profile.jsx"));
+const FirstAccess = lazyPage(() => import("./pages/FirstAccess.jsx"));
 
 const ProfileContext = createContext(null);
 export const useProfile = () => useContext(ProfileContext);
@@ -122,16 +127,28 @@ export default function App() {
     if (LEGACY[path]) navigate(LEGACY[path], { replace: true });
   }, [path, navigate]);
 
-  if (state.status === "loading") {
-    return <div className="login-form" style={{ minHeight: "100dvh" }} aria-busy="true"><span className="spinner" /></div>;
-  }
+  // Depois que a tela atual abre, as demais telas liberadas para a pessoa são baixadas em segundo plano,
+  // para a navegação seguir instantânea.
+  useEffect(() => {
+    const { profile } = state;
+    if (state.status !== "ready" || profile.must_change_password) return undefined;
+    return prefetchPages(Object.values(ROUTES)
+      .filter((item) => item.roles.includes(profile.role) && canUse(profile, item.feature))
+      .map((item) => item.element));
+  }, [state]);
+
+  if (state.status === "loading") return <BootScreen />;
   if (state.status === "signed-out") {
     return <Login onSignedIn={loadProfile} />;
   }
 
   const { profile } = state;
   if (profile.must_change_password) {
-    return <FirstAccess profile={profile} onDone={loadProfile} />;
+    return (
+      <Suspense fallback={<BootScreen />}>
+        <FirstAccess profile={profile} onDone={loadProfile} />
+      </Suspense>
+    );
   }
   const route = matchRoute(path);
   const allowed = route && route.roles.includes(profile.role) && canUse(profile, route.feature);
@@ -140,7 +157,7 @@ export default function App() {
   return (
     <ProfileContext.Provider value={{ ...profile, reload: loadProfile }}>
       <Shell title={allowed ? route.title : "Página não encontrada"}>
-        {Page ? <Page key={path} /> : (
+        {Page ? <Suspense key={path} fallback={<PageFallback />}><Page /></Suspense> : (
           <div className="card">
             <Empty
               title={!route ? "Página não encontrada" : route.roles.includes(profile.role) ? "Esta função não está liberada para você" : "Esta área não faz parte do seu perfil"}
