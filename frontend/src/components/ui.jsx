@@ -9,6 +9,10 @@ export const ROLE = {
   diretor: { label: "Diretor financeiro", short: "Diretor" },
 };
 
+// Paleta fixa dos grupos (migração 0049). A cor vem do cadastro do grupo; o índice só cobre grupos sem cor.
+export const GROUP_COLORS = ["Vinho", "Azul", "Verde", "Âmbar", "Roxo", "Petróleo", "Terracota", "Grafite"];
+export const groupColor = (group, index = 0) => group?.color || (index % GROUP_COLORS.length) + 1;
+
 export function initials(name = "") {
   const words = name.split("·")[0].trim().split(/\s+/).filter(Boolean);
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words.at(-1)[0] : "")).toUpperCase() || "?";
@@ -174,8 +178,8 @@ export function Bars({ items, format = (value) => number.format(value), label })
   );
 }
 
-/* Modal / gaveta com foco preso, Esc para fechar e retorno do foco. */
-export function Dialog({ title, onClose, children, footer, drawer, wide }) {
+/* Modal / gaveta com foco preso, Esc para fechar e retorno do foco. "full" ocupa quase a tela toda (detalhe de chamado). */
+export function Dialog({ title, onClose, children, footer, drawer, wide, full }) {
   const panel = useRef(null);
   const headingId = useId();
   // onClose costuma ser uma função nova a cada render; guardada em ref para o efeito abaixo rodar só ao abrir
@@ -214,7 +218,7 @@ export function Dialog({ title, onClose, children, footer, drawer, wide }) {
   // No .app e não no body, para herdar o tema do perfil (ex.: .app.role-admin).
   return createPortal(
     <div className={`dialog-backdrop${drawer ? " drawer-backdrop" : ""}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={panel} className={`dialog${drawer ? " drawer" : ""}${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={headingId}>
+      <div ref={panel} className={`dialog${drawer ? " drawer" : ""}${wide ? " wide" : ""}${full ? " full" : ""}`} role="dialog" aria-modal="true" aria-labelledby={headingId}>
         <div className="dialog-head">
           <h2 id={headingId}>{title}</h2>
           <IconButton label="Fechar" icon={X} onClick={onClose} />

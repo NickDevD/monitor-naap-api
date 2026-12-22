@@ -1,11 +1,11 @@
 // Quadro das sugestões enviadas por contadores e líderes (Gestão > Sugestões).
 // Colunas por status, cartões ordenados por prioridade e complexidade; arrastar muda o status.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Flag, Gauge, Lock, MessageSquare, Paperclip, Repeat, Search, Users } from "lucide-react";
 import { api } from "../../api.js";
 import {
   Attachments, COMPLEXITY, Conversation, FLOW, FREQUENCY, IMPACT, KindLabel, PRIORITY, REACH, STATUS, StatusBadge,
-  SuggestionContent,
+  SuggestionContent, SuggestionDialog, SuggestionFacts,
 } from "../../components/suggestions.jsx";
 import { Badge, Button, Card, Dialog, Empty, Field, LoadingCard, displayName, timeAgo, useLoad, useToast } from "../../components/ui.jsx";
 
@@ -97,6 +97,7 @@ function Detail({ id, onClose, onChanged }) {
   const [status, setStatus] = useState("");
   const [message, setMessage] = useState("");
   const [note, setNote] = useState("");
+  const savedNote = useRef("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -104,6 +105,7 @@ function Detail({ id, onClose, onChanged }) {
     setItem(data.data);
     setStatus(data.data.status);
     setNote(data.data.admin_note);
+    savedNote.current = data.data.admin_note;
     onChanged();
   }, [data.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -128,20 +130,48 @@ function Detail({ id, onClose, onChanged }) {
     if (await patch({ status, message }, "Status atualizado. O autor foi avisado no sino.")) setMessage("");
   };
 
+  const saveNote = async () => {
+    const previous = savedNote.current;
+    if (note === previous) return;
+    savedNote.current = note;
+    if (!await patch({ admin_note: note }, "Anotação salva.")) savedNote.current = previous;
+  };
+
+  // Esc e clique fora fecham sem tirar o foco do campo: a anotação em edição é salva antes de sair.
+  const close = () => {
+    if (item) saveNote();
+    onClose();
+  };
+
   const comment = async (text) => {
     setItem(await api(`/api/gestao/sugestoes/${id}/comentarios`, { method: "POST", body: { message: text } }));
     onChanged();
   };
 
   return (
-    <Dialog drawer wide title={item ? `#${item.number} · ${item.title}` : "Sugestão"} onClose={onClose}>
-      {!item ? (data.error ? <Empty title="Não foi possível abrir">{data.error.message}</Empty> : <LoadingCard lines={6} />) : (
-        <div className="stack sg-detail">
-          <p className="subtle" style={{ fontSize: 13 }}>
-            {displayName(item.author)} ({item.role === "lider" ? "líder" : "contador"}) · {item.group} · enviada {timeAgo(item.created_at)}
-          </p>
-
-          <section className="sg-triage">
+    <SuggestionDialog
+      item={item}
+      error={data.error}
+      onClose={close}
+      side={item && (
+        <>
+          <section className="sg-panel sg-triage">
+            <Field label="Status">
+              <select className="select" value={status} onChange={(event) => setStatus(event.target.value)}>
+                {[...FLOW, "recusada"].map((key) => <option key={key} value={key}>{STATUS[key].label}</option>)}
+              </select>
+            </Field>
+            {status !== item.status && (
+              <div className="stack sg-status-change">
+                <Field label="Recado ao autor" hint="Opcional. Vai junto do aviso no sino.">
+                  <textarea className="textarea" rows={3} maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} />
+                </Field>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <Button size="sm" onClick={() => { setStatus(item.status); setMessage(""); }}>Desfazer</Button>
+                  <Button size="sm" variant="primary" loading={busy} onClick={saveStatus}>Mudar para {STATUS[status].label}</Button>
+                </div>
+              </div>
+            )}
             <div className="field">
               <span>Prioridade</span>
               <div className="segmented" role="radiogroup" aria-label="Prioridade">
@@ -160,24 +190,25 @@ function Detail({ id, onClose, onChanged }) {
                 ))}
               </div>
             </div>
-            <Field label="Status">
-              <select className="select" value={status} onChange={(event) => setStatus(event.target.value)}>
-                {[...FLOW, "recusada"].map((key) => <option key={key} value={key}>{STATUS[key].label}</option>)}
-              </select>
-            </Field>
-            {status !== item.status && (
-              <div className="stack sg-status-change">
-                <Field label="Recado ao autor" hint="Opcional. Vai junto do aviso no sino.">
-                  <textarea className="textarea" rows={3} maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} />
-                </Field>
-                <div className="row" style={{ justifyContent: "flex-end" }}>
-                  <Button size="sm" onClick={() => { setStatus(item.status); setMessage(""); }}>Desfazer</Button>
-                  <Button size="sm" variant="primary" loading={busy} onClick={saveStatus}>Mudar para {STATUS[status].label}</Button>
-                </div>
-              </div>
-            )}
           </section>
 
+          <SuggestionFacts item={item} showAuthor />
+
+          <section className="sg-section sg-private">
+            <h3><Lock size={14} aria-hidden="true" /> Anotação interna</h3>
+            <textarea
+              className="textarea" rows={4} maxLength={4000} value={note}
+              placeholder="Só a Gestão vê: ideias de solução, telas afetadas, estimativa…"
+              aria-label="Anotação interna"
+              onChange={(event) => setNote(event.target.value)}
+              onBlur={saveNote}
+            />
+          </section>
+        </>
+      )}
+    >
+      {item && (
+        <>
           <SuggestionContent item={item} />
 
           {item.attachments.length > 0 && (
@@ -191,20 +222,9 @@ function Detail({ id, onClose, onChanged }) {
             <h3>Andamento e conversa</h3>
             <Conversation events={item.events} viewer="gestao" onSend={comment} placeholder="Pergunte um detalhe ou dê retorno ao autor (ele recebe no sino)…" />
           </section>
-
-          <section className="sg-section sg-private">
-            <h3><Lock size={14} aria-hidden="true" /> Anotação interna</h3>
-            <textarea
-              className="textarea" rows={4} maxLength={4000} value={note}
-              placeholder="Só a Gestão vê: ideias de solução, telas afetadas, estimativa…"
-              aria-label="Anotação interna"
-              onChange={(event) => setNote(event.target.value)}
-              onBlur={() => note !== item.admin_note && patch({ admin_note: note }, "Anotação salva.")}
-            />
-          </section>
-        </div>
+        </>
       )}
-    </Dialog>
+    </SuggestionDialog>
   );
 }
 

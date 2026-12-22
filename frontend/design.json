@@ -386,7 +386,8 @@
     "modal": {
       "anatomy": "Centralizado, largura de 560px, raio 24px, elevação float, overlay com blur de 4px. Cabeçalho com título title-l + botão fechar de 44px; rodapé com ações alinhadas à direita (primária por último).",
       "mobile": "Vira bottom sheet de largura total com alça de arraste e raio 24px apenas no topo.",
-      "drawer": "Gaveta lateral de 480px para detalhes (licitação, cliente, pessoa)."
+      "drawer": "Gaveta lateral de 480px para detalhes (licitação, cliente, pessoa).",
+      "full": "Janela grande centralizada para chamados (sugestões): até 1320px de largura e quase toda a altura, conteúdo à esquerda e painel de dados à direita, cada coluna com rolagem própria. Abaixo de 1024px vira uma coluna, com o painel primeiro."
     },
     "toast": "Canto inferior direito (topo no mobile), surface.inverse, ícone semântico, some após 5s, com pausa no hover.",
     "emptyState": "Ilustração geométrica com barras do emblema em wine-100, título title-m, uma frase explicando o motivo e um CTA para o próximo passo.",

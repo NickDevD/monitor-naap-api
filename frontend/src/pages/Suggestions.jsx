@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardPaste, Lightbulb, Papercl
 import { api } from "../api.js";
 import {
   ACCEPT, AREAS, Attachments, Conversation, FREQUENCY, IMPACT, KINDS, KindLabel, MAX_FILE, REACH, StatusBadge, StatusTrack,
-  SuggestionContent, fileSize,
+  SuggestionContent, SuggestionDialog, SuggestionFacts, fileSize,
 } from "../components/suggestions.jsx";
 import { Button, Card, Dialog, Empty, Field, IconButton, LoadingCard, timeAgo, useLoad, useToast } from "../components/ui.jsx";
 
@@ -322,13 +322,25 @@ function Detail({ id, onClose, onChanged }) {
   };
 
   return (
-    <Dialog drawer wide title={item ? `#${item.number} · ${item.title}` : "Sugestão"} onClose={onClose}>
-      {!item ? (data.error ? <Empty title="Não foi possível abrir">{data.error.message}</Empty> : <LoadingCard lines={6} />) : (
-        <div className="stack sg-detail">
-          <div className="spread">
-            <StatusBadge status={item.status} />
-            <span className="subtle" style={{ fontSize: 13 }}>Enviada {timeAgo(item.created_at)}</span>
-          </div>
+    <SuggestionDialog
+      item={item}
+      error={data.error}
+      onClose={onClose}
+      side={item && (
+        <>
+          <section className="sg-panel">
+            <h3>Status</h3>
+            <div><StatusBadge status={item.status} /></div>
+          </section>
+          <SuggestionFacts item={item} />
+          {item.status === "nova" && (
+            <Button variant="ghost" size="sm" icon={Trash2} onClick={withdraw}>Excluir sugestão</Button>
+          )}
+        </>
+      )}
+    >
+      {item && (
+        <>
           <StatusTrack status={item.status} />
           <SuggestionContent item={item} />
           <section className="sg-section">
@@ -346,14 +358,9 @@ function Detail({ id, onClose, onChanged }) {
             <h3>Andamento e conversa</h3>
             <Conversation events={item.events} viewer="autor" onSend={send} placeholder="Complemente a sugestão ou responda à Gestão…" />
           </section>
-          {item.status === "nova" && (
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <Button variant="ghost" size="sm" icon={Trash2} onClick={withdraw}>Excluir sugestão</Button>
-            </div>
-          )}
-        </div>
+        </>
       )}
-    </Dialog>
+    </SuggestionDialog>
   );
 }
 

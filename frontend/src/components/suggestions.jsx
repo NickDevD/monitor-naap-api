@@ -1,7 +1,7 @@
 // Partes comuns das sugestões: rótulos, conteúdo detalhado, anexos e conversa (autor e Gestão).
 import { useState } from "react";
 import { Bug, FileSpreadsheet, FileText, MessageSquare, Send, Sparkles, Trash2, TrendingUp } from "lucide-react";
-import { Badge, Button, IconButton, displayName, formatDateTime, timeAgo } from "./ui.jsx";
+import { Badge, Button, Dialog, Empty, IconButton, LoadingCard, displayName, formatDateTime, initials, timeAgo } from "./ui.jsx";
 
 export const KINDS = {
   nova_ferramenta: { label: "Nova ferramenta", hint: "Algo que o sistema ainda não faz.", icon: Sparkles },
@@ -82,16 +82,62 @@ const SECTIONS = [
   ["rules", "Regras, normas ou cálculos"],
 ];
 
-export function SuggestionContent({ item }) {
+// Moldura do chamado aberto: janela grande e centralizada, conteúdo à esquerda e painel de dados à direita.
+// Cada coluna rola sozinha no computador; em telas estreitas vira uma coluna só, com o painel primeiro.
+export function SuggestionDialog({ item, error, onClose, side, children }) {
   return (
-    <div className="sg-content">
+    <Dialog
+      full
+      onClose={onClose}
+      title={item ? (
+        <>
+          <span className="sg-issue-key"><span className="sg-number">#{item.number}</span><KindLabel kind={item.kind} /></span>
+          {item.title}
+        </>
+      ) : "Sugestão"}
+    >
+      {!item ? (error ? <Empty title="Não foi possível abrir">{error.message}</Empty> : <LoadingCard lines={6} />) : (
+        <div className="sg-issue">
+          <div className="sg-issue-main">{children}</div>
+          <aside className="sg-issue-side" aria-label="Dados da sugestão">{side}</aside>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function When({ value }) {
+  return <time dateTime={value} title={formatDateTime(value)}>{timeAgo(value)}</time>;
+}
+
+export function SuggestionFacts({ item, showAuthor }) {
+  return (
+    <section className="sg-panel">
+      <h3>Detalhes</h3>
       <dl className="sg-facts">
-        <div><dt>Tipo</dt><dd><KindLabel kind={item.kind} /></dd></div>
+        {showAuthor && (
+          <div>
+            <dt>Autor</dt>
+            <dd className="sg-author">
+              <span className="avatar sm plum" aria-hidden="true">{initials(item.author)}</span>
+              <span>{displayName(item.author)}<small>{item.role === "lider" ? "Líder" : "Contador"} · {item.group}</small></span>
+            </dd>
+          </div>
+        )}
         <div><dt>Área</dt><dd>{item.area}</dd></div>
         <div><dt>Frequência</dt><dd>{FREQUENCY[item.frequency]}</dd></div>
         <div><dt>Quem usa</dt><dd>{REACH[item.reach]}</dd></div>
         <div><dt>Impacto</dt><dd>{IMPACT[item.impact]?.label}</dd></div>
+        <div><dt>Enviada</dt><dd><When value={item.created_at} /></dd></div>
+        <div><dt>Atualizada</dt><dd><When value={item.updated_at} /></dd></div>
       </dl>
+    </section>
+  );
+}
+
+export function SuggestionContent({ item }) {
+  return (
+    <div className="sg-content">
       {SECTIONS.filter(([key]) => item[key]).map(([key, label]) => (
         <section key={key} className="sg-section">
           <h3>{label}</h3>

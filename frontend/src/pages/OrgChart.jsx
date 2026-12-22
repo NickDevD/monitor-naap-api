@@ -5,7 +5,7 @@ import { Briefcase, Search, Users } from "lucide-react";
 import { api } from "../api.js";
 import { useProfile } from "../App.jsx";
 import { Link } from "../router.jsx";
-import { Badge, Card, Dialog, Empty, LoadingCard, ROLE, displayName, initials, number, timeAgo, useLoad } from "../components/ui.jsx";
+import { Badge, Card, Dialog, Empty, LoadingCard, ROLE, displayName, groupColor, initials, number, timeAgo, useLoad } from "../components/ui.jsx";
 
 const PRESENCE = {
   online: { label: "Online", tone: "success" },
@@ -134,7 +134,7 @@ export default function OrgChart() {
             {groups.length > 0 && (
               <div className="org-groups" style={{ "--cols": groups.length }}>
                 {groups.map((item) => (
-                  <section key={item.id} className="org-group" aria-label={item.name}>
+                  <section key={item.id} className="org-group" aria-label={item.name} data-group-color={groupColor(item, data.groups.indexOf(item))}>
                     <header className="org-group-head">
                       <Users size={15} aria-hidden="true" />
                       <strong>{item.name}</strong>

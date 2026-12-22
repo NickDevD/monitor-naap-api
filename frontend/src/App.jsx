@@ -158,7 +158,7 @@ export default function App() {
 
   return (
     <ProfileContext.Provider value={{ ...profile, reload: loadProfile }}>
-      <Shell title={allowed ? route.title : "Página não encontrada"}>
+      <Shell title={allowed ? route.title : route ? "Acesso restrito" : "Página não encontrada"}>
         {Page ? <Suspense key={path} fallback={<PageFallback />}><Page /></Suspense> : (
           <div className="card">
             <Empty

@@ -2,9 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, Briefcase, Building2, Copy, Crown, FileUp, FolderPlus, Handshake, Landmark, Pencil, Search, UserPlus, Users } from "lucide-react";
 import { api } from "../../api.js";
 import { Link } from "../../router.jsx";
-import {
-  Badge, Button, Callout, Card, Dialog, Empty, Field, IconButton, LoadingCard, Metric, displayName, initials, number, useLoad, useToast,
-} from "../../components/ui.jsx";
+import { Badge, Button, Callout, Card, Dialog, Empty, Field, IconButton, LoadingCard, Metric, displayName, initials, number, useLoad, useToast, groupColor } from "../../components/ui.jsx";
 import { change, usernameFor } from "./shared.jsx";
 import { NewGroup, NewPerson } from "./CreateDialogs.jsx";
 import { EditGroup, MoveMember, TransferPortfolio } from "./MemberMoves.jsx";
@@ -270,7 +268,7 @@ function GroupColumn({ group, index, query, onAction }) {
   const hit = (member) => Boolean(query) && fold(`${member.name} ${member.username}`).includes(query);
   const label = group.name.replace(/^grupo\s+/i, "").trim();
   return (
-    <article className="card map-group" data-tone={index % 6}>
+    <article className="card map-group" data-group-color={groupColor(group, index)}>
       <header className="map-group-head">
         <span className="map-seal" aria-hidden="true">{label.length <= 3 ? label.toUpperCase() : initials(label)}</span>
         <div>
@@ -396,7 +394,7 @@ export default function GroupMap() {
         </>
       )}
 
-      {acting?.kind === "edit" && <EditGroup group={acting.group} onClose={() => setActing(null)} onDone={() => { setActing(null); map.reload(); }} />}
+      {acting?.kind === "edit" && <EditGroup group={acting.group} index={groups.indexOf(acting.group)} onClose={() => setActing(null)} onDone={() => { setActing(null); map.reload(); }} />}
       {acting?.kind === "move" && (
         <MoveMember group={acting.group} groups={all} person={acting.member} onClose={() => setActing(null)} onDone={() => { setActing(null); map.reload(); }} />
       )}

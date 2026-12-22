@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ArrowRightLeft, Handshake, Pencil, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
-import { Button, Callout, Dialog, Field, LoadingCard, displayName, formatCnpj, useLoad, useToast } from "../../components/ui.jsx";
+import { Button, Callout, Dialog, Field, GROUP_COLORS, LoadingCard, displayName, formatCnpj, groupColor, useLoad, useToast } from "../../components/ui.jsx";
 import { change } from "./shared.jsx";
 
 function useDirectory(group, directory) {
@@ -25,18 +25,20 @@ function colleaguesOf(directory, person) {
   return directory.users.filter((row) => row.enabled && row.username !== person.username);
 }
 
-export function EditGroup({ group, onClose, onDone }) {
+export function EditGroup({ group, index = 0, onClose, onDone }) {
   const toast = useToast();
   const [name, setName] = useState(group.name);
+  const current = groupColor(group, index);
+  const [color, setColor] = useState(current);
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (body, message) => {
+  const run = async (bodies, message) => {
     setBusy(true);
     setError("");
     try {
-      await change(body);
+      for (const body of [].concat(bodies)) await change(body);
       toast(message);
       onDone();
     } catch (failure) {
@@ -68,14 +70,30 @@ export function EditGroup({ group, onClose, onDone }) {
   }
 
   const cleaned = name.trim().replace(/\s+/g, " ");
+  const renamed = cleaned !== group.name;
+  const recolored = color !== group.color;
+  const save = () => run([
+    ...(renamed ? [{ operation: "rename-group", group_id: group.id, name: cleaned }] : []),
+    ...(recolored ? [{ operation: "set-group-color", group_id: group.id, color }] : []),
+  ], renamed && recolored ? "Nome e cor do grupo atualizados." : renamed ? "Nome do grupo atualizado." : "Cor do grupo atualizada.");
   return (
     <Dialog title="Editar grupo" onClose={onClose}
-      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" icon={Pencil} loading={busy} disabled={!cleaned || cleaned === group.name}
-        onClick={() => run({ operation: "rename-group", group_id: group.id, name: cleaned }, "Nome do grupo atualizado.")}>Salvar</Button></>}>
+      footer={<><Button onClick={onClose}>Cancelar</Button><Button variant="primary" icon={Pencil} loading={busy} disabled={!cleaned || (!renamed && !recolored)}
+        onClick={save}>Salvar</Button></>}>
       <div className="stack">
         {error && <div className="callout danger" role="alert">{error}</div>}
         <Field label="Nome do grupo" hint="Aparece no mapa, nos filtros e para as pessoas do grupo. Não pode repetir o nome de outro grupo.">
           <input className="input" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} autoFocus />
+        </Field>
+        <Field label="Cor do grupo" hint="Identifica o grupo no Mapa de grupos e no organograma, para todos os perfis.">
+          <div className="color-picker" role="radiogroup" aria-label="Cor do grupo">
+            {GROUP_COLORS.map((label, slot) => (
+              <button key={label} type="button" role="radio" aria-checked={color === slot + 1} aria-pressed={color === slot + 1}
+                data-group-color={slot + 1} onClick={() => setColor(slot + 1)}>
+                <span className="group-swatch" aria-hidden="true" />{label}
+              </button>
+            ))}
+          </div>
         </Field>
         <div className="danger-zone">
           <strong>Excluir grupo</strong>

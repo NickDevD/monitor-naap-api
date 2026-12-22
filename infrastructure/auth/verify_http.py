@@ -2379,6 +2379,22 @@ def verify_group_edit(settings, stored, password):
         expect(leaver.post("/api/sessao", json={"username": "fixture-move-leaver", "password": password}), 204)
         expect(heir.post("/api/sessao", json={"username": "fixture-move-heir", "password": password}), 204)
 
+        # Cor fixa por grupo (migração 0049): grupos novos recebem cores diferentes; só a administração troca.
+        colors = {item["id"]: item["color"] for item in expect(admin.get("/api/gestao/mapa", headers=headers), 200).json()
+                  if not item["directorate"]}
+        assert colors[origin] and colors[target] and colors[origin] != colors[target], colors
+        assert all(1 <= value <= 8 for value in colors.values()), colors
+        change("set-group-color", group_id=target, color=colors[origin])
+        change("set-group-color", 422, group_id=target, color=9)
+        change("set-group-color", 409, group_id=directorate, color=2)
+        expect(leaver.post(path, headers=browser_headers(leaver),
+                           json={"operation": "set-group-color", "group_id": origin, "color": 3}), 403)
+        recolored = {item["id"]: item["color"] for item in expect(admin.get("/api/gestao/mapa", headers=headers), 200).json()}
+        assert recolored[target] == colors[origin], recolored
+        chart = {item["id"]: item["color"] for item in expect(admin.get("/api/organograma"), 200).json()["groups"]}
+        assert chart.get(origin) == colors[origin], chart
+        change("set-group-color", group_id=target, color=colors[target])
+
         # Renomear: nome único, só grupos de trabalho, só a administração.
         change("rename-group", group_id=origin, name="  Grupo   de origem renomeado ")
         assert group_named("Grupo de origem renomeado") == origin

@@ -147,6 +147,12 @@ class RenameGroup(GroupChange):
     name: Name
 
 
+class SetGroupColor(GroupChange):
+    # Cor fixa do grupo nas telas (migração 0049): uma das 8 cores da paleta.
+    operation: Literal["set-group-color"]
+    color: Annotated[int, Field(ge=1, le=8)]
+
+
 class DeleteGroup(GroupChange):
     operation: Literal["delete-group"]
     confirm_name: str = Field(min_length=1, max_length=140)
@@ -167,12 +173,12 @@ class MoveMember(UserChange):
     lead: bool = False
 
 
-GROUP_OPERATIONS = (RenameGroup, DeleteGroup, TransferPortfolio, MoveMember)
+GROUP_OPERATIONS = (RenameGroup, SetGroupColor, DeleteGroup, TransferPortfolio, MoveMember)
 
 
 ManagementChange = Annotated[
     Union[CreateGroup, CreateAccount, SetRole, SetJobTitle, SetPassword, CreateMunicipality, CreateEntity, Assign, Revoke,
-          DisableAccount, DeleteAccount, ArchiveClient, RestoreClient, DeleteClient, RenameGroup, DeleteGroup,
+          DisableAccount, DeleteAccount, ArchiveClient, RestoreClient, DeleteClient, RenameGroup, SetGroupColor, DeleteGroup,
           TransferPortfolio, MoveMember],
     Field(discriminator="operation"),
 ]
@@ -264,6 +270,8 @@ def group_change(db, digest, command):
     try:
         if isinstance(command, RenameGroup):
             db.execute("SELECT naap_auth.general_admin_rename_group(%s, %s, %s)", (digest, command.group_id, command.name))
+        elif isinstance(command, SetGroupColor):
+            db.execute("SELECT naap_auth.general_admin_set_group_color(%s, %s, %s)", (digest, command.group_id, command.color))
         elif isinstance(command, DeleteGroup):
             db.execute("SELECT naap_auth.general_admin_delete_group(%s, %s, %s)",
                        (digest, command.group_id, command.confirm_name))
